@@ -1,0 +1,924 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kafka Learning Simulator</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{--bg:#1e1e1e;--panel:#252526;--panel2:#2d2d30;--border:#3c3c3c;--text:#cccccc;--text-dim:#6e6e6e;--accent:#7c3aed;--accent2:#0ea5e9;--gold:#f59e0b;--teal:#14b8a6;--green:#22c55e;--red:#ef4444;--yellow:#eab308;--blue:#3b82f6;--orange:#f97316;--pink:#ec4899;--font:'Segoe UI',system-ui,-apple-system,sans-serif}
+html,body{height:100%;font-family:var(--font);background:var(--bg);color:var(--text);overflow:hidden}
+.intro-overlay{position:fixed;inset:0;z-index:9999;background:var(--bg);display:flex;align-items:center;justify-content:center;overflow-y:auto;padding:20px}.intro-overlay.hidden{display:none}
+.intro-card{max-width:680px;width:100%;background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:32px 36px;box-shadow:0 12px 48px rgba(0,0,0,0.6)}
+.intro-card h2{font-size:24px;color:var(--accent);margin-bottom:4px}
+.intro-step-num{font-size:11px;color:var(--teal);font-weight:600;text-transform:uppercase;letter-spacing:1.5px;margin-bottom:4px}
+.intro-progress{display:flex;gap:4px;margin-bottom:24px}.intro-dot{flex:1;height:4px;background:var(--border);border-radius:2px;transition:background 0.3s}
+.intro-dot.active{background:var(--accent)}.intro-dot.done{background:var(--teal)}
+.intro-visual{background:rgba(0,0,0,0.35);border:1px solid var(--border);border-radius:10px;padding:24px 16px;margin-bottom:16px;text-align:center;min-height:140px;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:10px}
+.intro-visual .iv-box{text-align:center;padding:10px 16px;border-radius:8px;font-size:12px;font-weight:600;color:#fff;min-width:70px;transition:all 0.4s}
+.intro-visual .iv-box.dim{opacity:0.25;transform:scale(0.9)}.intro-visual .iv-box.glow{box-shadow:0 0 20px rgba(124,58,237,0.5);transform:scale(1.08)}
+.iv-prod{background:linear-gradient(135deg,var(--accent),var(--pink))}.iv-topic{background:rgba(14,165,233,0.15);border:2px solid var(--accent2);color:var(--accent2)}
+.iv-part{background:rgba(245,158,11,0.15);border:2px solid var(--gold);color:var(--gold);font-size:11px}.iv-cons{background:linear-gradient(135deg,var(--teal),var(--accent2))}
+.iv-arrow{color:var(--text-dim);font-size:20px;font-weight:700}
+.iv-msg{width:28px;height:28px;border-radius:6px;background:var(--yellow);display:inline-flex;align-items:center;justify-content:center;font-size:9px;font-weight:700;color:#333;animation:msg-flow 2s ease-in-out infinite}
+@keyframes msg-flow{0%,100%{transform:translateX(0)}50%{transform:translateX(8px)}}
+.intro-explain{font-size:13px;color:var(--text);line-height:1.7;margin-bottom:20px}.intro-explain strong{color:var(--accent2)}.intro-explain .highlight{color:var(--gold);font-weight:600}
+.intro-btns{display:flex;gap:10px}
+.intro-btn{flex:1;padding:12px;font-size:14px;font-weight:600;border:none;border-radius:8px;cursor:pointer;transition:all 0.2s}
+.intro-btn-primary{background:var(--accent);color:#fff}.intro-btn-primary:hover{background:#6d28d9}
+.intro-btn-secondary{background:var(--panel2);color:var(--text);border:1px solid var(--border)}.intro-btn-secondary:hover{background:var(--border)}
+.intro-btn:disabled{opacity:0.4;cursor:not-allowed}
+
+.app{display:flex;flex-direction:column;height:100vh}
+.top-bar{display:flex;align-items:center;padding:8px 16px;background:var(--panel);border-bottom:1px solid var(--border);gap:12px;flex-shrink:0;min-height:48px}
+.top-bar h1{font-size:16px;font-weight:600;color:var(--accent);white-space:nowrap}
+.top-bar .spacer{flex:1}
+.tabs{display:flex;gap:2px}
+.tab{padding:6px 14px;font-size:12px;border:none;background:transparent;color:var(--text-dim);cursor:pointer;border-radius:4px 4px 0 0;transition:all 0.2s}
+.tab:hover{color:var(--text);background:rgba(255,255,255,0.05)}.tab.active{color:var(--accent);background:var(--bg)}
+.narration-bar{padding:8px 16px;background:linear-gradient(90deg,rgba(124,58,237,0.12),rgba(14,165,233,0.08));border-bottom:1px solid var(--border);font-size:12px;color:var(--text);display:flex;align-items:center;gap:10px;min-height:38px;flex-shrink:0}
+.narration-bar .narr-icon{font-size:16px;flex-shrink:0}
+.narration-bar .narr-text{flex:1;line-height:1.4}.narration-bar .narr-text strong{color:var(--accent2)}
+.narration-bar .next-hint{font-size:11px;color:var(--gold);background:rgba(245,158,11,0.1);padding:3px 10px;border-radius:12px;white-space:nowrap;border:1px solid rgba(245,158,11,0.2);cursor:pointer;flex-shrink:0}
+.main{display:flex;flex:1;overflow:hidden}
+.canvas-area{flex:1;display:flex;flex-direction:column;padding:12px;gap:8px;overflow:hidden;min-width:0}
+.sidebar{width:340px;background:var(--panel);border-left:1px solid var(--border);overflow-y:auto;flex-shrink:0}
+.sidebar-tabs{display:flex;border-bottom:1px solid var(--border);flex-wrap:wrap}
+.sidebar-tab{padding:10px 14px;font-size:11px;border:none;background:transparent;color:var(--text-dim);cursor:pointer;flex:1;text-align:center;transition:all 0.2s}
+.sidebar-tab:hover{color:var(--text);background:rgba(255,255,255,0.03)}
+.sidebar-tab.active{color:var(--accent);border-bottom:2px solid var(--accent);background:rgba(124,58,237,0.05)}
+.sidebar-content{display:none;padding:16px}.sidebar-content.active{display:block}
+.help-text{font-size:11px;color:var(--text-dim);margin-bottom:12px;padding:8px 10px;background:rgba(124,58,237,0.08);border-left:3px solid var(--accent);border-radius:3px;line-height:1.5}
+.form-group{margin-bottom:12px}
+.form-group label{display:block;font-size:11px;font-weight:500;color:var(--text-dim);margin-bottom:4px;text-transform:uppercase;letter-spacing:0.5px}
+.form-group input,.form-group select{width:100%;padding:7px 10px;font-size:13px;background:var(--bg);border:1px solid var(--border);color:var(--text);border-radius:4px;outline:none;transition:border 0.2s}
+.form-group input:focus,.form-group select:focus{border-color:var(--accent)}
+.form-group input[type=range]{padding:0;background:transparent;border:none;accent-color:var(--accent)}
+.form-group .range-value{font-size:12px;color:var(--accent2);font-weight:600}
+.btn-group{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}
+.btn{padding:7px 14px;font-size:12px;font-weight:500;border:none;border-radius:4px;cursor:pointer;transition:all 0.2s;display:inline-flex;align-items:center;gap:6px}
+.btn-primary{background:var(--accent);color:#fff}.btn-primary:hover{background:#6d28d9}
+.btn-success{background:var(--green);color:#fff}.btn-success:hover{background:#16a34a}
+.btn-warning{background:var(--orange);color:#fff}.btn-warning:hover{background:#ea580c}
+.btn-danger{background:var(--red);color:#fff}.btn-danger:hover{background:#dc2626}
+.btn-outline{background:transparent;border:1px solid var(--border);color:var(--text)}.btn-outline:hover{background:rgba(255,255,255,0.05)}
+.btn:disabled{opacity:0.4;cursor:not-allowed}.btn-sm{padding:4px 10px;font-size:11px}
+.toggle{display:inline-flex;align-items:center;gap:8px;cursor:pointer;font-size:12px}.toggle input{display:none}
+.toggle .slider{width:34px;height:20px;background:var(--border);border-radius:10px;position:relative;transition:background 0.2s}
+.toggle .slider::after{content:'';position:absolute;top:2px;left:2px;width:16px;height:16px;background:var(--text);border-radius:50%;transition:all 0.2s}
+.toggle input:checked+.slider{background:var(--accent)}.toggle input:checked+.slider::after{transform:translateX(14px);background:#fff}
+.key-hash-display{font-size:11px;font-family:monospace;background:rgba(0,0,0,0.3);padding:6px 8px;border-radius:4px;margin-top:4px;border:1px solid var(--border);display:none;line-height:1.6}
+.key-hash-display.show{display:block}
+.key-hash-display .kh-step{color:var(--text-dim)}.key-hash-display .kh-val{color:var(--gold);font-weight:600}.key-hash-display .kh-result{color:var(--accent2);font-weight:700}
+.grp-badge{display:inline-block;padding:1px 6px;border-radius:4px;font-size:9px;font-weight:700;margin-left:4px}.grp1{background:rgba(20,184,166,0.2);color:var(--teal)}.grp2{background:rgba(249,115,22,0.2);color:var(--orange)}
+
+.lane{position:relative;border:1px solid var(--border);border-radius:8px;padding:10px;background:rgba(255,255,255,0.02);flex-shrink:0;transition:all 0.3s}
+.lane.spotlight{border-color:var(--gold);box-shadow:0 0 24px rgba(245,158,11,0.3)}
+.lane-label{font-size:11px;font-weight:600;text-transform:uppercase;color:var(--text-dim);letter-spacing:0.8px;margin-bottom:8px;display:flex;align-items:center;gap:6px}
+.lane-label .step-badge{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:50%;font-size:10px;font-weight:700;color:#fff}
+.step-badge.s1{background:var(--accent)}.step-badge.s2{background:var(--gold)}.step-badge.s3{background:var(--teal)}
+.lane-producer{height:90px}.lane-topic{flex:1;min-height:80px;display:flex;flex-direction:column}.lane-consumer{min-height:100px}
+.producer-area{display:flex;align-items:center;gap:14px;height:calc(100% - 24px);padding:0 8px}
+.producer-node{width:56px;height:56px;border-radius:50%;background:linear-gradient(135deg,var(--accent),var(--pink));display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;color:#fff;cursor:pointer;position:relative;transition:all 0.3s;flex-shrink:0}
+.producer-node:hover{transform:scale(1.1);box-shadow:0 0 20px rgba(124,58,237,0.4)}
+.producer-node.producing{animation:produce-pulse 0.3s ease}
+@keyframes produce-pulse{0%{transform:scale(1)}50%{transform:scale(1.2);box-shadow:0 0 24px rgba(124,58,237,0.6)}100%{transform:scale(1)}}
+.producer-stats{font-size:11px;color:var(--text-dim);line-height:1.6}.producer-stats span{color:var(--text);font-weight:500}
+.flow-arrow{color:var(--text-dim);font-size:22px;margin:0 6px;animation:arrow-pulse 1.5s infinite}
+@keyframes arrow-pulse{0%,100%{opacity:0.4}50%{opacity:1;color:var(--accent)}}
+.partitions{display:flex;flex:1;gap:8px;min-height:50px}
+.partition{flex:1;display:flex;flex-direction:column;border:1px solid var(--border);border-radius:6px;background:rgba(0,0,0,0.2);min-width:0;transition:all 0.5s;position:relative;overflow:hidden}
+.partition.highlighted{border-color:var(--accent);box-shadow:0 0 12px rgba(124,58,237,0.3)}.partition.spotlight{border-color:var(--gold);box-shadow:0 0 20px rgba(245,158,11,0.4)}
+.partition-header{display:flex;align-items:center;justify-content:space-between;padding:5px 8px;background:rgba(255,255,255,0.03);font-size:10px;font-weight:600;color:var(--text-dim);border-bottom:1px solid var(--border);flex-shrink:0;flex-wrap:wrap;gap:2px}
+.partition-header .offset{color:var(--accent2);font-size:9px;font-family:monospace}
+.partition-header .grp-offset{font-size:8px;font-family:monospace;margin-left:4px}
+.partition-queue{flex:1;display:flex;flex-direction:column-reverse;padding:4px;gap:2px;overflow:hidden;min-height:30px;position:relative}
+.partition-queue .msg{width:26px;height:26px;border-radius:4px;display:flex;align-items:center;justify-content:center;font-size:8px;font-weight:700;color:#fff;flex-shrink:0;transition:all 0.3s;cursor:pointer;position:relative}
+.msg-queue{background:var(--yellow);box-shadow:0 0 4px rgba(234,179,8,0.4)}
+.msg-transit{background:var(--blue);box-shadow:0 0 8px rgba(59,130,246,0.6)}
+.msg-acked{background:var(--green);opacity:0.4}
+.msg-acked-by-g1{background:linear-gradient(135deg,var(--yellow),var(--teal));opacity:0.7}
+.msg-acked-by-g2{background:linear-gradient(135deg,var(--yellow),var(--orange));opacity:0.7}
+.msg.glow{animation:msg-glow 0.5s ease}
+@keyframes msg-glow{0%{box-shadow:0 0 0 rgba(255,255,255,0)}50%{box-shadow:0 0 16px rgba(255,255,255,0.7);transform:scale(1.15)}100%{box-shadow:0 0 0 rgba(255,255,255,0)}}
+.lag-badge{position:absolute;top:2px;right:2px;font-size:8px;background:var(--red);color:#fff;padding:1px 6px;border-radius:8px;font-weight:700;animation:lag-pulse 1s infinite}
+@keyframes lag-pulse{0%,100%{opacity:1}50%{opacity:0.6}}
+.cons-area{display:flex;align-items:center;gap:14px;padding:6px 8px;justify-content:center;position:relative;flex-wrap:wrap}
+.cons-node{width:54px;padding:6px 0;border-radius:8px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:9px;font-weight:600;color:#fff;cursor:pointer;transition:all 0.5s;flex-shrink:0;gap:2px}
+.cons-node:hover{transform:scale(1.08)}
+.cons-node .cid{font-size:7px;opacity:0.8}
+.cons-node.slow{background:linear-gradient(135deg,var(--orange),var(--red))!important}.cons-node.paused{background:linear-gradient(135deg,var(--text-dim),var(--border))!important}
+.cons-lag{font-size:8px;color:var(--red);font-weight:700;margin-top:2px}
+.cons-grp1{background:linear-gradient(135deg,var(--teal),var(--accent2))}.cons-grp2{background:linear-gradient(135deg,var(--orange),var(--pink))}
+.part-owner-badge{font-size:7px;padding:1px 5px;border-radius:6px;font-weight:600;margin-left:3px}.pob-g1{background:rgba(20,184,166,0.15);color:var(--teal);border:1px solid rgba(20,184,166,0.3)}.pob-g2{background:rgba(249,115,22,0.15);color:var(--orange);border:1px solid rgba(249,115,22,0.3)}
+.footer{height:72px;background:var(--panel);border-top:1px solid var(--border);padding:8px 16px;flex-shrink:0;overflow-y:auto}
+.footer-title{font-size:10px;font-weight:600;color:var(--text-dim);text-transform:uppercase;margin-bottom:4px;letter-spacing:1px}
+.quests{display:flex;gap:12px}.quest{flex:1;min-width:0}
+.quest-header{display:flex;justify-content:space-between;font-size:10px;margin-bottom:2px}
+.quest-title{color:var(--text-dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.quest-progress{color:var(--gold);font-weight:600}.quest-bar{height:4px;background:var(--border);border-radius:2px;overflow:hidden}
+.quest-fill{height:100%;background:linear-gradient(90deg,var(--gold),var(--orange));border-radius:2px;transition:width 0.5s;width:0%}
+.quest.completed .quest-title{color:var(--green)}.quest.completed .quest-fill{background:var(--green)}
+.tp-chart{height:30px;display:flex;align-items:flex-end;gap:2px;margin-top:8px}
+.tp-bar{flex:1;background:var(--accent2);border-radius:1px 1px 0 0;min-height:1px;transition:height 0.3s;opacity:0.6}
+.tp-bar.high{background:var(--green)}.tp-bar.med{background:var(--gold)}.tp-bar.low{background:var(--orange)}
+.tooltip{position:absolute;background:rgba(30,30,30,0.95);border:1px solid var(--border);padding:8px 10px;border-radius:4px;font-size:11px;line-height:1.5;z-index:1000;pointer-events:none;max-width:250px;box-shadow:0 4px 16px rgba(0,0,0,0.4);display:none}
+.tooltip.show{display:block}
+.stats-row{display:flex;gap:8px;margin:8px 0}.stat-box{flex:1;background:var(--bg);border:1px solid var(--border);border-radius:4px;padding:8px;text-align:center}
+.stat-box .num{font-size:20px;font-weight:700;color:var(--accent2)}.stat-box .label{font-size:9px;color:var(--text-dim);text-transform:uppercase;letter-spacing:0.5px}
+.rebalance-overlay{position:absolute;inset:0;background:rgba(124,58,237,0.1);display:none;align-items:center;justify-content:center;z-index:100;pointer-events:none;border-radius:4px}
+.rebalance-overlay.show{display:flex}
+.rebalance-overlay span{font-size:11px;color:var(--accent);font-weight:600;background:rgba(30,30,30,0.9);padding:6px 14px;border-radius:4px;animation:reb-pulse 0.8s infinite alternate}
+@keyframes reb-pulse{0%{opacity:0.6}100%{opacity:1}}
+.scenario-box{padding:8px 10px;background:rgba(14,165,233,0.08);border-left:3px solid var(--accent2);border-radius:3px;font-size:11px;line-height:1.5;margin:8px 0}
+.concepts{display:flex;flex-wrap:wrap;gap:4px;margin:8px 0}.concept{padding:4px 10px;font-size:10px;background:rgba(124,58,237,0.1);color:var(--accent);border-radius:12px;border:1px solid rgba(124,58,237,0.2)}
+.export-json{font-family:monospace;font-size:10px;background:var(--bg);padding:8px;border-radius:4px;max-height:100px;overflow:auto;white-space:pre;border:1px solid var(--border);margin:4px 0}
+.tour-overlay{position:fixed;inset:0;z-index:5000;pointer-events:none;display:none}
+.tour-bubble{position:absolute;background:var(--panel);border:1px solid var(--gold);border-radius:10px;padding:16px 20px;max-width:320px;z-index:5001;box-shadow:0 8px 32px rgba(0,0,0,0.5);pointer-events:auto}
+.tour-bubble h4{font-size:14px;color:var(--gold);margin-bottom:6px}.tour-bubble p{font-size:12px;color:var(--text);line-height:1.6;margin-bottom:12px}
+.tour-bubble .tour-btns{display:flex;gap:8px;justify-content:flex-end}
+.tour-btn{padding:6px 16px;font-size:12px;font-weight:600;border:none;border-radius:6px;cursor:pointer}
+.tour-next{background:var(--gold);color:#000}.tour-skip{background:transparent;color:var(--text-dim);border:1px solid var(--border)}
+.setup-section{margin-bottom:20px}.setup-section h3{font-size:14px;color:var(--accent);margin:16px 0 8px}
+.setup-section h4{font-size:12px;color:var(--text);margin:12px 0 4px}
+.setup-section p,.setup-section li{font-size:12px;line-height:1.5;color:var(--text-dim)}.setup-section ul{padding-left:18px;margin:4px 0}
+.setup-section a{color:var(--accent2);text-decoration:none}.setup-section a:hover{text-decoration:underline}
+code{font-family:'Cascadia Code','Fira Code','Consolas',monospace;font-size:11px;background:rgba(0,0,0,0.3);padding:2px 6px;border-radius:3px;color:var(--gold)}
+pre{background:rgba(0,0,0,0.4);padding:10px 12px;border-radius:4px;font-size:11px;overflow-x:auto;margin:6px 0;border:1px solid var(--border);line-height:1.5}
+pre code{background:none;padding:0;color:var(--teal);font-size:11px}
+.analogies-page{display:none;position:fixed;top:48px;left:0;right:0;bottom:0;overflow-y:auto;padding:24px 32px;z-index:50;background:var(--bg)}.analogies-page.active{display:block}
+.hidden{display:none!important}
+.analogy-card{max-width:800px;margin:0 auto}.analogy-card h2{font-size:22px;color:var(--accent);margin-bottom:4px}
+.analogy-card .sub{font-size:13px;color:var(--text-dim);margin-bottom:24px;line-height:1.5}
+.analogy-table{width:100%;border-collapse:collapse;margin-bottom:28px}
+.analogy-table th,.analogy-table td{padding:10px 14px;text-align:left;font-size:12px;border:1px solid var(--border)}
+.analogy-table th{background:var(--panel2);color:var(--accent2);font-weight:600;text-transform:uppercase;letter-spacing:0.5px;font-size:11px}
+.analogy-table td{color:var(--text);line-height:1.5;background:rgba(0,0,0,0.15)}
+.analogy-table td:first-child{color:var(--gold);font-weight:600;white-space:nowrap}
+.analogy-table tr:hover td{background:rgba(255,255,255,0.03)}
+.analogy-story{background:rgba(0,0,0,0.2);border:1px solid var(--border);border-radius:10px;padding:20px 24px;margin-bottom:24px;line-height:1.8}
+.analogy-story h3{font-size:14px;color:var(--teal);margin-bottom:10px}.analogy-story p{font-size:12px;color:var(--text-dim);line-height:1.7;margin-bottom:8px}.analogy-story strong{color:var(--text)}
+.analogy-story .hl-kafka{color:var(--accent);font-weight:600}.analogy-story .hl-real{color:var(--gold);font-weight:600}.analogy-story .hl-analogy{color:var(--teal);font-weight:600}
+.analogy-visual{display:flex;align-items:center;justify-content:center;gap:6px;padding:16px;background:rgba(0,0,0,0.25);border-radius:8px;margin:12px 0;flex-wrap:wrap;font-size:12px}
+.analogy-visual .av-box{padding:8px 12px;border-radius:6px;font-weight:600;color:#fff;text-align:center;min-width:50px}.analogy-visual .av-arrow{color:var(--text-dim);font-size:16px;font-weight:700}
+@media(max-width:900px){.main{flex-direction:column}.sidebar{width:100%;border-left:none;border-top:1px solid var(--border);max-height:300px}.canvas-area{min-height:400px}.intro-card{padding:24px 20px}.tour-bubble{max-width:260px}.analogies-page{padding:16px}}
+</style>
+</head>
+<body>
+
+<!-- INTRO WIZARD -->
+<div class="intro-overlay" id="introOverlay">
+<div class="intro-card" id="introCard">
+  <div class="intro-step-num" id="introStepNum">Step 1 of 5</div>
+  <h2 id="introTitle">What is Apache Kafka?</h2>
+  <div class="intro-progress" id="introProgress"></div>
+  <div class="intro-visual" id="introVisual"></div>
+  <div class="intro-explain" id="introExplain"></div>
+  <div class="intro-btns">
+    <button class="intro-btn intro-btn-secondary" id="introPrev" disabled>&#8592; Back</button>
+    <button class="intro-btn intro-btn-primary" id="introNext">Next &#8594;</button>
+  </div>
+</div>
+</div>
+
+<!-- TOUR OVERLAY -->
+<div class="tour-overlay" id="tourOverlay">
+  <div class="tour-bubble" id="tourBubble">
+    <h4 id="tourTitle"></h4>
+    <p id="tourText"></p>
+    <div class="tour-btns">
+      <button class="tour-btn tour-skip" id="tourSkip">Skip Tour</button>
+      <button class="tour-btn tour-next" id="tourNext">Next &#8594;</button>
+    </div>
+  </div>
+</div>
+
+<!-- MAIN APP -->
+<div class="app">
+<div class="top-bar">
+  <h1>Kafka Simulator</h1>
+  <div class="spacer"></div>
+  <button class="btn btn-outline btn-sm" id="tourBtn" style="margin-right:8px">&#128161; Take Tour</button>
+  <div class="tabs">
+    <button class="tab active" data-panel="sim">Simulator</button>
+    <button class="tab" data-panel="guide">Setup Guide</button>
+    <button class="tab" data-panel="analogies">Analogies</button>
+    <button class="tab" data-panel="quests">Quests</button>
+  </div>
+</div>
+
+<div class="narration-bar" id="narrationBar">
+  <span class="narr-icon">&#128172;</span>
+  <span class="narr-text" id="narrText">Welcome! Click <strong>"Send Message"</strong> on the right panel. Or try <strong>"Enable Second Group"</strong> to see how different groups read the same messages.</span>
+  <span class="next-hint" id="nextHint" onclick="document.getElementById('sendBtn').click()">Try: Send a message &#8594;</span>
+</div>
+
+<div class="main">
+  <div class="canvas-area" id="canvasArea">
+    <!-- PRODUCER -->
+    <div class="lane lane-producer" id="laneProducer">
+      <div class="lane-label"><span class="step-badge s1">1</span> Producer <span style="font-size:9px;color:var(--text-dim);font-weight:400;text-transform:none;margin-left:4px">&mdash; sends messages</span></div>
+      <div class="producer-area">
+        <div class="producer-node" id="producerNode">P</div>
+        <div class="producer-stats">Produced: <span id="producedCount">0</span> &bull; Rate: <span id="throughput">0</span> msg/s</div>
+        <div class="flow-arrow">&#8595;</div>
+      </div>
+    </div>
+
+    <!-- TOPIC -->
+    <div class="lane lane-topic" id="laneTopic">
+      <div class="lane-label"><span class="step-badge s2">2</span> Topic: <span id="topicName">learning-topic</span> <span style="font-size:9px;color:var(--text-dim);font-weight:400;text-transform:none;margin-left:4px">&mdash; messages stay until ALL groups consume them</span></div>
+      <div class="partitions" id="partitionsContainer">
+        <div class="partition" data-partition="0">
+          <div class="partition-header">P-0 <span class="offset">G1 offset: <span id="off0g1">0</span> <span class="grp-offset" id="off0g2wrap" style="display:none">| G2: <span id="off0g2">0</span></span></span></div>
+          <div class="partition-queue" id="queue0"></div>
+        </div>
+        <div class="partition" data-partition="1">
+          <div class="partition-header">P-1 <span class="offset">G1 offset: <span id="off1g1">0</span> <span class="grp-offset" id="off1g2wrap" style="display:none">| G2: <span id="off1g2">0</span></span></span></div>
+          <div class="partition-queue" id="queue1"></div>
+        </div>
+        <div class="partition" data-partition="2">
+          <div class="partition-header">P-2 <span class="offset">G1 offset: <span id="off2g1">0</span> <span class="grp-offset" id="off2g2wrap" style="display:none">| G2: <span id="off2g2">0</span></span></span></div>
+          <div class="partition-queue" id="queue2"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- CONSUMER GROUP 1 -->
+    <div class="lane lane-consumer" id="laneConsumer1">
+      <div class="lane-label"><span class="step-badge s3">3</span> Group 1: <span id="groupIdLabel">learning-group</span> <span style="font-size:9px;color:var(--text-dim);font-weight:400;text-transform:none;margin-left:4px">&mdash; partitions split, each read by ONLY 1 consumer</span></div>
+      <div class="cons-area" id="consArea1"></div>
+    </div>
+
+    <!-- CONSUMER GROUP 2 (hidden) -->
+    <div class="lane lane-consumer hidden" id="laneConsumer2">
+      <div class="lane-label"><span class="step-badge s3" style="background:var(--orange)">3b</span> Group 2: <span id="groupIdLabel2">analytics-group</span> <span style="font-size:9px;color:var(--orange);font-weight:400;text-transform:none;margin-left:4px">&mdash; <strong>also reads ALL the same messages independently!</strong></span></div>
+      <div class="cons-area" id="consArea2"></div>
+    </div>
+  </div>
+
+  <!-- SIDEBAR -->
+  <div class="sidebar" id="sidebarArea">
+    <div class="sidebar-tabs" id="sidebarTabs">
+      <button class="sidebar-tab active" data-stab="config">Config</button>
+      <button class="sidebar-tab" data-stab="explain">Explain</button>
+      <button class="sidebar-tab" data-stab="stats">Stats</button>
+    </div>
+
+    <div class="sidebar-content active" id="stab-config">
+      <div class="help-text">&#9656; Send a message, then <strong>enable the second group</strong> to see both groups consume the SAME messages independently.</div>
+      <div class="form-group">
+        <label>Partition Key <span style="text-transform:none;color:var(--text-dim);font-size:9px">(empty = round-robin &#8594; cycles across partitions)</span></label>
+        <input type="text" id="partKey" placeholder="e.g. user-123" oninput="updateKeyHash()" />
+        <div class="key-hash-display" id="keyHashDisplay">
+          <span class="kh-step">Key:</span> <span class="kh-val" id="khKey"></span><br>
+          <span class="kh-step">Hash:</span> <span class="kh-val" id="khHash"></span><br>
+          <span class="kh-step">Partition = hash % 3 =</span> <span class="kh-result" id="khPartition"></span>
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Message Content</label>
+        <input type="text" id="msgContent" value="Hello Kafka" />
+      </div>
+      <div class="btn-group">
+        <button class="btn btn-primary" id="sendBtn">&#128230; Send Message</button>
+        <button class="btn btn-outline btn-sm" id="stepBtn">Step</button>
+      </div>
+      <div class="form-group" style="margin-top:10px">
+        <label>Auto-Send <span style="text-transform:none;color:var(--text-dim);font-size:9px">(continuous)</span></label>
+        <label class="toggle"><input type="checkbox" id="autoSend" /><span class="slider"></span><span id="autoSendLabel">Off</span></label>
+        <span style="font-size:10px;color:var(--text-dim);margin-left:8px">Interval: <span id="intervalVal">1000ms</span></span>
+        <input type="range" id="sendInterval" min="100" max="2000" value="1000" step="100" />
+      </div>
+      <hr style="border-color:var(--border);margin:12px 0">
+      <div class="form-group">
+        <label>Group 1 Consumer Count: <span class="range-value" id="consumerCountVal">1</span></label>
+        <input type="range" id="consumerCount" min="1" max="3" value="1" step="1" />
+      </div>
+      <div class="form-group">
+        <label>Group 1 Consumer Speed: <span class="range-value" id="consumerSpeedVal">Normal</span></label>
+        <input type="range" id="consumerSpeed" min="1" max="3" value="2" step="1" />
+      </div>
+      <hr style="border-color:var(--border);margin:12px 0">
+      <div class="form-group">
+        <label>Enable Second Consumer Group</label>
+        <label class="toggle"><input type="checkbox" id="enableGroup2" onchange="toggleGroup2()" /><span class="slider"></span><span id="g2ToggleLabel">Off</span></label>
+        <span style="font-size:10px;color:var(--orange);margin-left:8px;display:none" id="g2Note">Every consumer in Group 2 reads ALL messages</span>
+      </div>
+      <div class="form-group" id="g2Config" style="display:none">
+        <label>Group 2 Consumer Count: <span class="range-value" id="g2CountVal">1</span></label>
+        <input type="range" id="g2Count" min="1" max="3" value="1" step="1" />
+        <label style="margin-top:8px">Group 2 Name</label>
+        <input type="text" id="groupId2" value="analytics-group" oninput="updateGroup2Label()" />
+      </div>
+      <div class="form-group" id="g2SpeedWrap" style="display:none">
+        <label>Group 2 Consumer Speed: <span class="range-value" id="g2SpeedVal">Normal</span></label>
+        <input type="range" id="g2Speed" min="1" max="3" value="2" step="1" oninput="updateG2Speed()" />
+      </div>
+      <div class="form-group" id="g2AutoCommitWrap" style="display:none">
+        <label>Group 2 Auto Offset Commit</label>
+        <label class="toggle"><input type="checkbox" id="g2AutoCommit" checked /><span class="slider"></span><span id="g2AutoCommitLabel">On</span></label>
+      </div>
+      <hr style="border-color:var(--border);margin:12px 0">
+      <div class="form-group">
+        <label>Group 1 Group ID</label>
+        <input type="text" id="groupId" value="learning-group" />
+      </div>
+      <div class="form-group">
+        <label>Group 1 Auto Offset Commit</label>
+        <label class="toggle"><input type="checkbox" id="autoCommit" checked /><span class="slider"></span><span id="autoCommitLabel">On</span></label>
+      </div>
+      <hr style="border-color:var(--border);margin:12px 0">
+      <div class="form-group">
+        <label>Sim Speed: <span class="range-value" id="simSpeedVal">1.0x</span></label>
+        <input type="range" id="simSpeed" min="0.5" max="5" value="1" step="0.1" />
+      </div>
+      <div class="form-group">
+        <label>Slow Motion</label>
+        <label class="toggle"><input type="checkbox" id="slowMo" /><span class="slider"></span><span id="slowMoLabel">Off</span></label>
+      </div>
+      <div class="btn-group">
+        <button class="btn btn-warning btn-sm" id="pauseBtn">Pause</button>
+        <button class="btn btn-danger btn-sm" id="resetBtn">Reset</button>
+        <button class="btn btn-success btn-sm" id="demoBtn">Demo</button>
+        <button class="btn btn-outline btn-sm" id="exportBtn">Export</button>
+      </div>
+      <div style="font-size:10px;color:var(--text-dim);margin-top:10px;line-height:1.6">
+        <strong>Shortcuts:</strong> Space=Pause &bull; R=Reset &bull; S=Step &bull; D=Demo
+      </div>
+    </div>
+
+    <div class="sidebar-content" id="stab-explain">
+      <div class="help-text">This tab explains what's happening right now.</div>
+      <div class="scenario-box" id="scenarioDesc"></div>
+      <div class="concepts" id="conceptsList"></div>
+      <div style="margin-top:12px;padding:10px;background:rgba(20,184,166,0.06);border:1px solid rgba(20,184,166,0.2);border-radius:6px">
+        <div style="font-size:11px;font-weight:600;color:var(--teal);margin-bottom:4px">&#128161; WITHIN A GROUP: 1 Partition → 1 Consumer</div>
+        <div style="font-size:11px;color:var(--text-dim);line-height:1.5">Each partition is read by <strong style="color:var(--text)">exactly ONE</strong> consumer in a group. Other consumers in the same group <strong style="color:var(--gold)">NEVER see those messages.</strong></div>
+      </div>
+      <div style="margin-top:8px;padding:10px;background:rgba(249,115,22,0.06);border:1px solid rgba(249,115,22,0.2);border-radius:6px">
+        <div style="font-size:11px;font-weight:600;color:var(--orange);margin-bottom:4px">&#128101; ACROSS GROUPS: Every group gets ALL messages</div>
+        <div style="font-size:11px;color:var(--text-dim);line-height:1.5">If you add a <strong style="color:var(--text)">second consumer group</strong>, ALL its consumers read ALL the messages independently. <strong style="color:var(--orange)">Group 2 is not affected by Group 1's offsets or speed.</strong><br><br>Try enabling it in Config to see both groups consume the same messages side by side!</div>
+      </div>
+      <div style="margin-top:8px;padding:10px;background:rgba(245,158,11,0.06);border:1px solid rgba(245,158,11,0.2);border-radius:6px">
+        <div style="font-size:11px;font-weight:600;color:var(--gold);margin-bottom:4px">&#128273; HOW PARTITION KEYS WORK</div>
+        <div style="font-size:11px;color:var(--text-dim);line-height:1.5">Key → hash → <strong style="color:var(--accent2)">hash % partition_count</strong> → partition. <strong style="color:var(--text)">Same key = same partition always.</strong><br><br><strong style="color:var(--orange)">No key = Round-robin:</strong> messages cycle across partitions: P-0 → P-1 → P-2 → P-0...</div>
+      </div>
+      <div style="margin-top:12px">
+        <div style="font-size:11px;font-weight:600;color:var(--text-dim);margin-bottom:6px">COLOR LEGEND</div>
+        <div style="font-size:11px;color:var(--text-dim);line-height:1.9">
+          <div style="display:flex;align-items:center;gap:6px"><span style="display:inline-block;width:14px;height:14px;border-radius:3px;background:var(--blue)"></span> In transit</div>
+          <div style="display:flex;align-items:center;gap:6px"><span style="display:inline-block;width:14px;height:14px;border-radius:3px;background:var(--yellow)"></span> In queue (no group has consumed it yet)</div>
+          <div style="display:flex;align-items:center;gap:6px"><span style="display:inline-block;width:14px;height:14px;border-radius:3px;background:linear-gradient(135deg,var(--yellow),var(--teal))"></span> Consumed by Group 1, waiting for Group 2</div>
+          <div style="display:flex;align-items:center;gap:6px"><span style="display:inline-block;width:14px;height:14px;border-radius:3px;background:linear-gradient(135deg,var(--yellow),var(--orange))"></span> Consumed by Group 2, waiting for Group 1</div>
+          <div style="display:flex;align-items:center;gap:6px"><span style="display:inline-block;width:14px;height:14px;border-radius:3px;background:var(--green);opacity:0.5"></span> Consumed by ALL groups</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="sidebar-content" id="stab-stats">
+      <div class="stats-row">
+        <div class="stat-box"><div class="num" id="statProduced">0</div><div class="label">Produced</div></div>
+        <div class="stat-box"><div class="num" id="statConsumedG1">0</div><div class="label">Consumed G1</div></div>
+      </div>
+      <div class="stats-row">
+        <div class="stat-box"><div class="num" id="statConsumedG2">0</div><div class="label">Consumed G2</div></div>
+        <div class="stat-box"><div class="num" id="statLag">0</div><div class="label">In Queue</div></div>
+      </div>
+      <div class="form-group"><label>Throughput (msg/s)</label></div>
+      <div class="tp-chart" id="tpChart"></div>
+      <div class="export-json" id="exportJson">Click "Export" to save state</div>
+    </div>
+  </div>
+</div>
+
+<!-- FOOTER -->
+<div class="footer" id="footerArea">
+  <div class="footer-title">Learning Quests</div>
+  <div class="quests" id="questsContainer"></div>
+</div>
+</div>
+
+<div class="tooltip" id="tooltip"></div>
+
+<!-- ANALOGIES PAGE -->
+<div class="analogies-page" id="analogiesPage">
+<div class="analogy-card">
+  <h2>&#127917; Kafka Explained with Real-Life Analogies</h2>
+  <p class="sub">Every Kafka concept maps to something you already understand. The story ties everything together.</p>
+  <div class="analogy-story">
+    <h3>&#128197; "The Daily News"</h3>
+    <p><strong>Kafka</strong> = The newspaper company. <strong>Topic</strong> = A newspaper ("Tech Today"). <strong>Partitions</strong> = Sections (A, B, C). <strong>Offset</strong> = Page numbers. <strong>Producer</strong> = Reporter. <strong>Partition Key</strong> = Article topic tag ("basketball" → always Sports section). <strong>Consumer Group</strong> = A household reading together. Each person reads <strong>different sections</strong>. <strong>Different household</strong> = gets their own full copy of the newspaper.</p>
+  </div>
+  <table class="analogy-table">
+    <tr><th>Kafka Concept</th><th>Real-Life Analogy</th><th>What It Means</th></tr>
+    <tr><td>Topic</td><td>A specific newspaper</td><td>Named category for messages</td></tr>
+    <tr><td>Partition</td><td>A newspaper section</td><td>Ordered log within a topic</td></tr>
+    <tr><td>Offset</td><td>Page number</td><td>Sequential message ID in a partition</td></tr>
+    <tr><td>Consumer Group</td><td>A household</td><td>Set of consumers that split partitions</td></tr>
+    <tr><td>Different Groups</td><td>Two different households</td><td>Each gets ALL messages independently</td></tr>
+    <tr><td>Rebalancing</td><td>Person joins/leaves household, sections reassigned</td><td>Partitions reassigned on consumer change</td></tr>
+    <tr><td>Consumer Lag</td><td>Unread newspapers piling up</td><td>Messages waiting because consumer is slow</td></tr>
+    <tr><td>Round-Robin</td><td>Dealing cards to players</td><td>Messages cycle across partitions</td></tr>
+    <tr><td>Partition Key</td><td>Topic tag on an article</td><td>Hash determines partition; same key = same partition</td></tr>
+  </table>
+  <div class="analogy-story">
+    <h3>&#128161; Key Insight</h3>
+    <p>In a household (group), each person reads different sections. <strong>Different households (groups) each get the full newspaper.</strong> Enable the second group in the simulator to see this in action!</p>
+  </div>
+</div>
+</div>
+
+<script>
+/* ============================================================
+   KAFKA SIMULATOR - Full Engine with Two Consumer Groups
+   ============================================================ */
+
+const $ = id => document.getElementById(id);
+const TOOLTIP = $('tooltip');
+const PARTITIONS_Q=[$('queue0'),$('queue1'),$('queue2')];
+const OFF = [
+  [$('off0g1'),$('off0g2'),$('off0g2wrap')],
+  [$('off1g1'),$('off1g2'),$('off1g2wrap')],
+  [$('off2g1'),$('off2g2'),$('off2g2wrap')]
+];
+const CONSUMER_AREA1=$('consArea1'), CONSUMER_AREA2=$('consArea2');
+const narrText=$('narrText'), nextHint=$('nextHint');
+const canvasArea=$('canvasArea'), sidebarArea=$('sidebarArea'), footerArea=$('footerArea');
+const PRODUCER_NODE=$('producerNode');
+
+let state = {
+  produced:0, consumed:0, msgCounter:0, queues:[[],[],[]],
+  // Group 1
+  g1Offsets:[0,0,0], g1Assign:{0:[0,1,2]}, g1Count:1, g1Speed:2,
+  // Group 2
+  g2Enabled:false, g2Offsets:[0,0,0], g2Assign:{0:[0,1,2]}, g2Count:1, g2Speed:2,
+  g2Consumed:0, g2AutoCommit:true,
+  // Shared
+  autoCommit:true, paused:false, slowMo:false, simSpeed:1,
+  autoSend:false, autoInterval:1000, demoRunning:false, autoIntervalId:null,
+  _consumeActive:{},
+  questDone:[false,false], questProgress:[0,0],
+  partKeyUsed:false, lagCreated:false, _rr:0, _startTime:Date.now()
+};
+
+/* --- Quests --- */
+const QUESTS=[
+  {id:0,title:'Produce 10 messages, then enable Group 2',check:()=>state.produced>=10&&state.g2Enabled,progress:()=>{const p=Math.min(100,state.produced/10*50)+(state.g2Enabled?50:0)}},
+  {id:1,title:'See both groups consume the same message',check:()=>state.g2Enabled&&state.consumed>0&&state.g2Consumed>0,progress:()=>{if(!state.g2Enabled)return 0;const p=Math.min(100,Math.min(state.consumed,state.g2Consumed)*100);return p}}
+];
+
+/* --- Helpers --- */
+function hashKey(k){let h=0;for(let i=0;i<k.length;i++){h=((h<<5)-h)+k.charCodeAt(i);h|=0}return Math.abs(h)}
+function getPartitionForKey(k){if(!k||!k.trim())return -1;return hashKey(k.trim())%3}
+function getNextRoundRobin(){state._rr=(state._rr||0)%3;return state._rr++}
+function distributeAssignment(c){if(c===1)return{0:[0,1,2]};if(c===2)return{0:[0,1],1:[2]};return{0:[0],1:[1],2:[2]}}
+function getConsumerForPartition(p,assign){for(let c in assign)if(assign[c].includes(p))return parseInt(c);return -1}
+function getLag(queues,assign,group){let l=0;for(let c in assign){(assign[c]||[]).forEach(p=>l+=queues[p].filter(m=>group?!m.consumedBy.includes(group):m.status!=='msg-acked').length)};return l}
+
+/* --- Key Hash --- */
+function updateKeyHash(){
+  const el=$('keyHashDisplay'),key=$('partKey').value.trim();
+  if(!key){el.classList.remove('show');return}
+  const hash=hashKey(key),part=hash%3;
+  $('khKey').textContent=key;$('khHash').textContent=hash;$('khPartition').textContent='P-'+part;
+  el.classList.add('show');
+}
+
+/* --- Narration --- */
+function narrate(text,hint){narrText.innerHTML=text;if(hint){nextHint.style.display='inline-block';nextHint.textContent=hint}else nextHint.style.display='none'}
+
+/* --- Render --- */
+function renderConsumers(){
+  // Group 1
+  let h1='';const l1=getLag(state.queues,state.g1Assign,'g1');
+  for(let i=0;i<state.g1Count;i++){
+    const p=state.g1Assign[i]||[],lag=getLag(state.queues,{0:p},'g1');
+    const cls=state.g1Speed===1?'slow':state.g1Speed===3?'paused':'';
+    h1+=`<div class="cons-node cons-grp1 ${cls}" data-consumer="${i}" data-group="1"><span>C-${i}</span><span class="cid">${p.map(x=>'P'+x).join(', ')||'none'}</span>${lag>0?`<span class="cons-lag">lag:${lag}</span>`:''}</div>`;
+  }
+  CONSUMER_AREA1.innerHTML=h1+(l1>0?`<div style="font-size:8px;color:var(--red);width:100%;text-align:center;background:rgba(239,68,68,0.08);padding:2px 0;border-radius:4px">Group 1 total lag: ${l1}</div>`:'')+(state.g1Count>1?'<div style="font-size:8px;color:var(--gold);width:100%;text-align:center;background:rgba(245,158,11,0.05);padding:2px 0;border-radius:4px">Each partition read by ONLY 1 consumer in this group</div>':'');
+  $('groupIdLabel').textContent=$('groupId').value||'learning-group';
+
+  // Group 2
+  if(state.g2Enabled){
+    let h2='';const l2=getLag(state.queues,state.g2Assign,'g2');
+    for(let i=0;i<state.g2Count;i++){
+      const p=state.g2Assign[i]||[],lag=getLag(state.queues,{0:p},'g2');
+      const cls=state.g2Speed===1?'slow':state.g2Speed===3?'paused':'';
+      h2+=`<div class="cons-node cons-grp2 ${cls}" data-consumer="${i}" data-group="2"><span>C-${i}</span><span class="cid">${p.map(x=>'P'+x).join(', ')||'none'}</span>${lag>0?`<span class="cons-lag">lag:${lag}</span>`:''}</div>`;
+    }
+    CONSUMER_AREA2.innerHTML=h2+(l2>0?`<div style="font-size:8px;color:var(--red);width:100%;text-align:center;background:rgba(239,68,68,0.08);padding:2px 0;border-radius:4px">Group 2 total lag: ${l2}</div>`:'')+'<div style="font-size:8px;color:var(--orange);width:100%;text-align:center;background:rgba(249,115,22,0.05);padding:2px 0;border-radius:4px">Also reads ALL same messages as Group 1</div>';
+    $('groupIdLabel2').textContent=$('groupId2').value||'analytics-group';
+  }
+
+  // Badges
+  for(let p=0;p<3;p++){
+    const h=document.querySelector(`.partition[data-partition="${p}"] .partition-header`);
+    if(!h)continue;
+    h.querySelectorAll('.part-owner-badge').forEach(e=>e.remove());
+    const c1=getConsumerForPartition(p,state.g1Assign);
+    const c2=state.g2Enabled?getConsumerForPartition(p,state.g2Assign):-1;
+    if(c1>=0){const b=document.createElement('span');b.className='part-owner-badge pob-g1';b.textContent='G1:C-'+c1;h.appendChild(b)}
+    if(c2>=0){const b=document.createElement('span');b.className='part-owner-badge pob-g2';b.textContent='G2:C-'+c2;h.appendChild(b)}
+  }
+
+  // Tooltips
+  document.querySelectorAll('.cons-node[data-group="1"]').forEach(el=>{
+    el.addEventListener('mouseenter',e=>showTooltip(e,'Group 1 Consumer C-'+el.dataset.consumer+'\nAssigned: '+el.querySelector('.cid').textContent+'\n'+(el.querySelector('.cons-lag')?.textContent||'Lag: 0')+'\nGroup 2 also reads the same messages'));
+    el.addEventListener('mouseleave',hideTooltip);
+  });
+  document.querySelectorAll('.cons-node[data-group="2"]').forEach(el=>{
+    el.addEventListener('mouseenter',e=>showTooltip(e,'Group 2 Consumer C-'+el.dataset.consumer+'\nAssigned: '+el.querySelector('.cid').textContent+'\n'+(el.querySelector('.cons-lag')?.textContent||'Lag: 0')+'\nReads the SAME messages as Group 1'));
+    el.addEventListener('mouseleave',hideTooltip);
+  });
+}
+
+function renderQueues(){
+  for(let p=0;p<3;p++){
+    const q=state.queues[p];
+    OFF[p][0].textContent=state.g1Offsets[p];
+    OFF[p][1].textContent=state.g2Offsets[p];
+    OFF[p][2].style.display=state.g2Enabled?'inline':'none';
+    PARTITIONS_Q[p].innerHTML=q.map(msg=>{
+      const label=msg.status==='msg-acked-by-g1'?'G1':msg.status==='msg-acked-by-g2'?'G2':msg.id;
+      const title=`Msg #${msg.id}: ${msg.content} | Key: ${msg.key||'(none)'} | Consumed by: ${msg.consumedBy.join(', ')||'none'}`;
+      return `<div class="msg ${msg.status}" title="${title.replace(/"/g,'&quot;')}">${label}</div>`;
+    }).join('');
+  }
+  updateStats();
+}
+
+function showTooltip(e,t){TOOLTIP.textContent=t;TOOLTIP.className='tooltip show';const r=e.target.getBoundingClientRect();TOOLTIP.style.left=Math.min(r.left+10,document.body.clientWidth-260)+'px';TOOLTIP.style.top=(r.bottom+8)+'px'}
+function hideTooltip(){TOOLTIP.className='tooltip'}
+
+function updateStats(){
+  const inQ=state.queues.reduce((t,q)=>t+q.filter(m=>m.status!=='msg-acked').length,0);
+  $('statProduced').textContent=state.produced;
+  $('statConsumedG1').textContent=state.consumed;
+  $('statConsumedG2').textContent=state.g2Consumed;
+  $('statLag').textContent=inQ;
+}
+
+function updateThroughput(rate){
+  const bars=$('tpChart').querySelectorAll('.tp-bar');
+  if(bars.length>=20)bars[0].remove();
+  const bar=document.createElement('div');bar.className='tp-bar';
+  bar.style.height=Math.min(30,Math.max(1,rate*2))+'px';
+  if(rate>8)bar.classList.add('high');else if(rate>3)bar.classList.add('med');else bar.classList.add('low');
+  $('tpChart').appendChild(bar);
+}
+
+function updateScenario(){
+  let desc='<strong>Current Setup</strong><br>';
+  const g2=state.g2Enabled?' <span style="color:var(--orange)">Group 2 is enabled — all its consumers read the same messages independently!</span>':' <span style="color:var(--orange)">Enable Group 2 in Config to see how a different group reads ALL the same messages.</span>';
+  desc+=`Group 1: ${state.g1Count} consumer(s), speed: ${['Slow','Normal','Fast'][state.g1Speed-1]}.${g2}`;
+  if(state.g2Enabled)desc+=`<br><br>Group 2: ${state.g2Count} consumer(s), speed: ${['Slow','Normal','Fast'][state.g2Speed-1]}.`;
+  if(state.g1Speed===1||state.g2Speed===1)desc+='<br><br><span style="color:var(--red)">&#9888; A consumer is SLOW — lag is building up!</span>';
+  $('scenarioDesc').innerHTML=desc;
+  let concepts=['1 partition → 1 consumer per group','Keys route to specific partitions','Round-robin when no key'];
+  if(state.g2Enabled)concepts.push('Different groups = independent consumption');
+  $('conceptsList').innerHTML=concepts.map(c=>`<span class="concept">${c}</span>`).join('');
+}
+
+/* --- Core: Message Lifecycle --- */
+function produceMessage(key,content,force){
+  if(state.paused&&!force)return;
+  const id=++state.msgCounter;
+  let partIdx,usedKey=false;
+  if(key&&key.trim()){partIdx=getPartitionForKey(key);usedKey=true;state.partKeyUsed=true}
+  else{partIdx=getNextRoundRobin();state.partKeyUsed=false}
+
+  PRODUCER_NODE.classList.add('producing');
+  setTimeout(()=>PRODUCER_NODE.classList.remove('producing'),300);
+
+  const keyNote=usedKey?`with key "<strong>${key}</strong>" → hashed to <strong>P-${partIdx}</strong>`:`<strong>round-robin</strong> assigned to <strong>P-${partIdx}</strong>`;
+  narrate(`Message <strong>#${id}</strong> sent ${keyNote}.`,state.g2Enabled?'Watch both groups consume it':`Watch it land in P-${partIdx}`);
+
+  setTimeout(()=>{
+    if(state.paused&&!force)return;
+    const msg={id,content:content||'Hello Kafka',key:key||'',partition:partIdx,status:'msg-queue',consumedBy:[]};
+    state.queues[partIdx].push(msg);
+    state.produced++;
+    $('producedCount').textContent=state.produced;
+    renderQueues();
+
+    if(state.autoCommit&&state.g1Speed!==3){
+      state._consumeActive[partIdx+'_g1']=true;
+      setTimeout(()=>consumeNext(partIdx,'g1'),(state.g1Speed===1?800:state.g1Speed===2?300:80)/state.simSpeed);
+    }
+    if(state.g2Enabled&&state.g2AutoCommit&&state.g2Speed!==3){
+      state._consumeActive[partIdx+'_g2']=true;
+      setTimeout(()=>consumeNext(partIdx,'g2'),(state.g2Speed===1?800:state.g2Speed===2?300:80)/state.simSpeed);
+    }
+  },300/state.simSpeed);
+  updateQuests();
+}
+
+function consumeNext(partIdx,group,force){
+  const key=partIdx+'_'+group;
+  if(state.paused&&!force){state._consumeActive[key]=false;return}
+  if(group==='g2'&&!state.g2Enabled){state._consumeActive[key]=false;return}
+  const q=state.queues[partIdx];
+  const msgIdx=q.findIndex(m=>!m.consumedBy.includes(group));
+  if(msgIdx<0){state._consumeActive[key]=false;return}
+  const msg=q[msgIdx];
+  msg.consumedBy.push(group);
+
+  const offsets=group==='g1'?state.g1Offsets:state.g2Offsets;
+  offsets[partIdx]++;
+  const totalConsumed=group==='g1'?'consumed':'g2Consumed';
+  state[totalConsumed]++;
+
+  // Determine message visual state
+  const allGroups=state.g2Enabled?2:1;
+  if(msg.consumedBy.length>=allGroups){
+    msg.status='msg-acked';
+  } else if(msg.consumedBy.includes('g1')&&!msg.consumedBy.includes('g2')){
+    msg.status='msg-acked-by-g1';
+  } else if(msg.consumedBy.includes('g2')&&!msg.consumedBy.includes('g1')){
+    msg.status='msg-acked-by-g2';
+  } else {
+    msg.status='msg-queue';
+  }
+
+  const grpLabel=group==='g1'?'Group 1':'Group 2';
+  const cIdx=getConsumerForPartition(partIdx,group==='g1'?state.g1Assign:state.g2Assign);
+  const lag=q.filter(m=>!m.consumedBy.includes(group)).length;
+
+  if(state.g2Enabled){
+    const otherGroup=group==='g1'?'Group 2':'Group 1';
+    const otherConsumed=msg.consumedBy.includes(group==='g1'?'g2':'g1');
+    const note=otherConsumed?` <span style="color:var(--green)">${otherGroup} already consumed this too.</span>`:` <span style="color:var(--gold)">${otherGroup} still needs to consume it.</span>`;
+    narrate(`${grpLabel} C-${cIdx} consumed msg #${msg.id} from P-${partIdx}. ${grpLabel} offset: <strong>${offsets[partIdx]}</strong>.${note}`);
+  } else {
+    const lagNote=lag>0&&state.g1Speed===1?` <span style="color:var(--red)">But ${lag} still waiting (LAG)!</span>`:'';
+    narrate(`Group 1 C-${cIdx} consumed msg #${msg.id} from P-${partIdx}. Offset: <strong>${offsets[partIdx]}</strong>.${lagNote}`);
+    if(state.g1Speed===1&&lag>0)state.lagCreated=true;
+  }
+
+  renderQueues();
+  updateQuests();
+
+  // Schedule next consumption for this group
+  if(group==='g1'?state.autoCommit:state.g2AutoCommit){
+    const speed=group==='g1'?state.g1Speed:state.g2Speed;
+    if(speed!==3){
+      const delay=(speed===1?800:speed===2?300:80)/state.simSpeed;
+      state._consumeActive[key]=true;
+      setTimeout(()=>{
+        const hasMore=state.queues[partIdx].some(m=>!m.consumedBy.includes(group));
+        if(hasMore&&!state.paused)consumeNext(partIdx,group);
+        else state._consumeActive[key]=false;
+      },delay);
+    } else {state._consumeActive[key]=false}
+  }
+}
+
+function simTick(){
+  if(state.paused||state.demoRunning)return;
+  const elapsed=(Date.now()-state._startTime)/1000;
+  const rate=elapsed>0?Math.min(20,state.produced/elapsed):0;
+  $('throughput').textContent=Math.round(rate);
+  updateThroughput(rate);
+  updateQuests();
+  for(let p=0;p<3;p++){
+    if(state.autoCommit&&state.g1Speed!==3&&!state._consumeActive[p+'_g1']&&state.queues[p].some(m=>!m.consumedBy.includes('g1')))consumeNext(p,'g1');
+    if(state.g2Enabled&&state.g2AutoCommit&&state.g2Speed!==3&&!state._consumeActive[p+'_g2']&&state.queues[p].some(m=>!m.consumedBy.includes('g2')))consumeNext(p,'g2');
+  }
+}
+
+function updateAssignments1(){showRebalance();state.g1Assign=distributeAssignment(state.g1Count);setTimeout(()=>{renderConsumers();updateScenario()},300)}
+
+function updateAssignments2(){showRebalance();state.g2Assign=distributeAssignment(state.g2Count);setTimeout(()=>{renderConsumers();updateScenario()},300)}
+
+function showRebalance(){
+  document.querySelectorAll('.partition').forEach(p=>{
+    p.classList.add('highlighted');
+    const o=document.createElement('div');o.className='rebalance-overlay show';o.innerHTML='<span>Rebalancing...</span>';
+    p.appendChild(o);
+    setTimeout(()=>{o.remove();p.classList.remove('highlighted')},1500);
+  });
+}
+
+/* --- Group 2 Toggle --- */
+function toggleGroup2(){
+  state.g2Enabled=$('enableGroup2').checked;
+  $('g2ToggleLabel').textContent=state.g2Enabled?'On':'Off';
+  const lc=$('laneConsumer2');if(lc)lc.classList.toggle('hidden',!state.g2Enabled);
+  const g2c=$('g2Config');if(g2c)g2c.style.display=state.g2Enabled?'':'none';
+  const g2s=$('g2SpeedWrap');if(g2s)g2s.style.display=state.g2Enabled?'':'none';
+  const g2n=$('g2Note');if(g2n)g2n.style.display=state.g2Enabled?'inline':'none';
+  const g2acw=$('g2AutoCommitWrap');if(g2acw)g2acw.style.display=state.g2Enabled?'':'none';
+  if(state.g2Enabled){
+    state.g2Offsets=[0,0,0];state.g2Count=1;state.g2Assign=distributeAssignment(1);
+    state.g2AutoCommit=true;$('g2AutoCommit').checked=true;$('g2AutoCommitLabel').textContent='On';
+    $('g2Count').value=1;$('g2CountVal').textContent='1';
+    $('g2Speed').value=2;state.g2Speed=2;$('g2SpeedVal').textContent='Normal';
+    $('groupId2').value='analytics-group';updateGroup2Label();
+    narrate('<strong>Group 2 enabled!</strong> This second group reads ALL the same messages independently. Watch both groups consume side by side.','Try sending a message');
+  } else {
+    state.g2Consumed=0;
+    // Re-mark messages not acked by both
+    for(let p=0;p<3;p++)state.queues[p].forEach(m=>{if(m.consumedBy.includes('g2'))m.consumedBy=m.consumedBy.filter(x=>x!=='g2');if(m.consumedBy.length===0)m.status='msg-queue';else if(m.consumedBy.includes('g1'))m.status='msg-acked-by-g1';else m.status='msg-queue'});
+    narrate('Group 2 disabled. Group 1 continues alone.');
+  }
+  renderConsumers();renderQueues();updateScenario();
+}
+
+function updateGroup2Label(){
+  $('groupIdLabel2').textContent=$('groupId2').value||'analytics-group';
+}
+
+function updateG2Speed(){
+  const v=parseInt($('g2Speed').value);
+  state.g2Speed=v;
+  $('g2SpeedVal').textContent=['Slow','Normal','Fast'][v-1];
+}
+
+/* --- Quests --- */
+function updateQuests(){
+  QUESTS.forEach((q,i)=>{const p=Math.round(q.progress());state.questProgress[i]=p;if(p>=100&&!state.questDone[i]){state.questDone[i]=true;narrate('&#127942; Quest: "'+q.title+'" completed!')}});
+  renderQuests();
+}
+function renderQuests(){
+  $('questsContainer').innerHTML=QUESTS.map((q,i)=>{
+    const d=state.questDone[i],p=state.questProgress[i];
+    return `<div class="quest ${d?'completed':''}"><div class="quest-header"><span class="quest-title">${d?'&#10003; ':''}${q.title}</span><span class="quest-progress">${Math.round(p)}%</span></div><div class="quest-bar"><div class="quest-fill" style="width:${p}%"></div></div></div>`;
+  }).join('');
+}
+
+/* --- Auto Send --- */
+function toggleAutoSend(on){
+  state.autoSend=on;$('autoSendLabel').textContent=on?'On':'Off';
+  if(on){state._startTime=Date.now();state.autoIntervalId=setInterval(()=>{if(!state.paused)produceMessage($('partKey').value,$('msgContent').value)},state.autoInterval/state.simSpeed)}
+  else{clearInterval(state.autoIntervalId);state.autoIntervalId=null}
+}
+
+/* --- Reset --- */
+function resetSim(){
+  state.produced=0;state.consumed=0;state.g2Consumed=0;state.msgCounter=0;state.queues=[[],[],[]];
+  state.g1Offsets=[0,0,0];state.g2Offsets=[0,0,0];state.lagCreated=false;state.partKeyUsed=false;state._rr=0;state._startTime=Date.now();
+  state.g2Count=1;state.g2Assign=distributeAssignment(1);state.g2Speed=2;state.g2AutoCommit=true;
+  state._consumeActive={};
+  $('g2Count').value=1;$('g2CountVal').textContent='1';$('g2Speed').value=2;$('g2SpeedVal').textContent='Normal';$('g2AutoCommit').checked=true;$('g2AutoCommitLabel').textContent='On';
+  $('producedCount').textContent='0';$('throughput').textContent='0';
+  if(state.autoSend){toggleAutoSend(false);$('autoSend').checked=false}
+  renderQueues();renderConsumers();$('tpChart').innerHTML='';updateStats();updateScenario();updateQuests();
+  narrate('Reset complete.','Try: Send a message');
+}
+
+/* --- Export --- */
+function exportState(){
+  const data={produced:state.produced,consumedG1:state.consumed,consumedG2:state.g2Consumed,offsetsG1:state.g1Offsets,offsetsG2:state.g2Offsets,g2Enabled:state.g2Enabled,queueLengths:state.queues.map(q=>q.length),timestamp:new Date().toISOString()};
+  $('exportJson').textContent=JSON.stringify(data,null,2);
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));a.download='kafka-sim-state.json';a.click();
+}
+
+/* --- Demo --- */
+function runDemo(){
+  if(state.demoRunning)return;
+  state.demoRunning=true;$('demoBtn').disabled=true;$('demoBtn').textContent='Demo...';
+  resetSim();
+  const steps=[
+    {msg:'Demo: producing 8 messages...',delay:500,action:()=>{for(let i=0;i<8;i++)setTimeout(()=>produceMessage('','Demo '+i),i*200)}},
+    {msg:'Now enabling Group 2 — watch it consume the same messages!',delay:3000,action:()=>{$('enableGroup2').checked=true;toggleGroup2()}},
+    {msg:'Setting Group 2 slower to highlight independent consumption...',delay:5000,action:()=>{$('g2Speed').value=1;updateG2Speed()}},
+    {msg:'Group 2 is catching up. Both groups read ALL messages independently. Demo complete!',delay:8000,action:()=>{$('g2Speed').value=2;updateG2Speed()}}
+  ];
+  let i=0;function next(){if(i>=steps.length||!state.demoRunning){state.demoRunning=false;$('demoBtn').disabled=false;$('demoBtn').textContent='Demo';return}const s=steps[i];narrate(s.msg);if(s.action)s.action();i++;setTimeout(next,s.delay)}
+  setTimeout(next,500);
+}
+
+/* ============================================================
+   INTRO WIZARD
+   ============================================================ */
+const INTRO_STEPS=[
+  {num:'Step 1 of 5',title:'What is Apache Kafka?',visual:()=>`<div style="font-size:40px">&#128230;</div><div style="font-size:13px;color:var(--text-dim);margin-top:8px">A distributed event streaming platform</div>`,explain:'Kafka is a <strong>durable message pipe</strong> connecting applications. Producers send messages, consumers read them, Kafka stores everything safely.'},
+  {num:'Step 2 of 5',title:'Meet the Producer',visual:()=>`<div class="iv-box iv-prod glow">PRODUCER</div><span class="iv-arrow">&#8594;</span><div class="iv-box iv-topic dim">Topic</div><div class="iv-box iv-part dim">P-0</div><div class="iv-box iv-part dim">P-1</div><div class="iv-box iv-part dim">P-2</div><span class="iv-arrow" style="opacity:0.2">&#8594;</span><div class="iv-box iv-cons dim">Consumer</div>`,explain:'A <strong>Producer</strong> sends messages to Kafka. Each message can have a <strong>key</strong> (determines partition) and a <strong>value</strong> (the data).'},
+  {num:'Step 3 of 5',title:'Topic & Partition',visual:()=>`<div class="iv-box iv-prod dim">Producer</div><span class="iv-arrow">&#8594;</span><div class="iv-box iv-topic glow">TOPIC</div><div class="iv-box iv-part glow">P-0</div><div class="iv-box iv-part glow">P-1</div><div class="iv-box iv-part glow">P-2</div><span class="iv-arrow" style="opacity:0.2">&#8594;</span><div class="iv-box iv-cons dim">Consumer</div>`,explain:'A <strong>Topic</strong> is a named channel split into <strong>partitions</strong>. Each partition is an ordered log with sequential <strong>offsets</strong>. More partitions = more parallelism.'},
+  {num:'Step 4 of 5',title:'Consumer Group',visual:()=>`<div class="iv-box iv-prod dim">Producer</div><span class="iv-arrow" style="opacity:0.2">&#8594;</span><div class="iv-box iv-topic dim">Topic</div><div class="iv-box iv-part dim">P-0</div><div class="iv-box iv-part dim">P-1</div><div class="iv-box iv-part dim">P-2</div><span class="iv-arrow">&#8594;</span><div class="iv-box iv-cons glow">CONSUMER GROUP</div>`,explain:'Each partition is read by <strong>ONLY ONE</strong> consumer in a group. <strong>Different groups</strong> get ALL messages independently — like two households each reading the full newspaper.'},
+  {num:'Step 5 of 5',title:'Watch a Message Flow',visual:()=>`<div class="iv-box iv-prod">Producer</div><span class="iv-arrow">&#8594;</span><span class="iv-msg">1</span><span class="iv-arrow">&#8594;</span><div class="iv-box iv-part glow">P-1</div><span class="iv-arrow">&#8594;</span><div class="iv-msg">1</div><span class="iv-arrow">&#8594;</span><div class="iv-box iv-cons glow">Consumer</div>`,explain:'Producer → Partition → Consumer. Same key = same partition always. No key = round-robin. <strong>Slow consumer = lag.</strong> Enable 2nd group to see independent consumption in action!'}
+];
+let introStep=0;
+function renderIntro(){
+  const s=INTRO_STEPS[introStep];
+  $('introStepNum').textContent=s.num;$('introTitle').textContent=s.title;
+  $('introVisual').innerHTML=s.visual();$('introExplain').innerHTML=s.explain;
+  $('introProgress').innerHTML=INTRO_STEPS.map((_,i)=>`<div class="intro-dot ${i<introStep?'done':i===introStep?'active':''}"></div>`).join('');
+  $('introPrev').disabled=introStep===0;
+  $('introNext').textContent=introStep===INTRO_STEPS.length-1?'Start Simulator &#8594;':'Next &#8594;';
+}
+$('introNext').addEventListener('click',()=>{if(introStep<INTRO_STEPS.length-1){introStep++;renderIntro()}else{$('introOverlay').classList.add('hidden');narrate('Welcome! Send a message, then <strong>enable Group 2</strong> to see independent consumption.','Try: Send a message')}});
+$('introPrev').addEventListener('click',()=>{if(introStep>0){introStep--;renderIntro()}});
+
+/* ============================================================
+   TOUR
+   ============================================================ */
+const TOUR_STEPS=[
+  {selector:'#laneProducer',title:'&#128308; Producer',text:'The Producer sends messages. Click the purple "P" circle or use "Send Message" in the sidebar.'},
+  {selector:'#laneTopic',title:'&#128992; Topic & Partitions',text:'Messages land in 3 partitions. Each shows offsets for Group 1 (and Group 2 when enabled). Messages stay until ALL groups consume them.'},
+  {selector:'#laneConsumer1',title:'&#128994; Group 1 Consumers',text:'Each partition is read by ONLY ONE consumer in this group. Adjust the count slider to see rebalancing in action!'},
+  {selector:'#sendBtn',title:'&#128230; Send Message',text:'Click here to produce a message. Use "Step" to send + consume one message at a time, even when paused.'},
+  {selector:'#partKey',title:'&#128273; Partition Key',text:'Type a key to see hash-based routing: same key = same partition, always. Leave empty for round-robin (cycles P-0, P-1, P-2).'},
+  {selector:'#consumerCount',title:'&#128101; Consumer Count',text:'Drag this slider to add more consumers. Watch partitions get reassigned (rebalancing!) — each consumer handles different partitions.'},
+  {selector:'#enableGroup2',title:'&#128101; Enable Group 2',text:'Toggle this on! A second group will read ALL the same messages independently — confirming that different groups = separate consumption.'},
+  {selector:'#stab-explain',title:'&#128218; Explain Tab',text:'This tab explains what is happening right now: rules, color legend, and live scenario description. Check it any time!'}
+];
+let tourStep=0;
+function showTourStep(){
+  const t=TOUR_STEPS[tourStep],el=$(t.selector.replace('#',''));
+  $('tourOverlay').style.display='block';
+  if(el)el.classList.add('spotlight');
+  const rect=(el||document.body).getBoundingClientRect();
+  $('tourTitle').innerHTML=t.title;$('tourText').innerHTML=t.text;
+  const b=$('tourBubble');let top=rect.bottom+12,left=rect.left+rect.width/2-160;
+  if(left<10)left=10;if(left+320>window.innerWidth)left=window.innerWidth-330;
+  if(top+180>window.innerHeight)top=rect.top-180;if(top<10)top=10;
+  b.style.left=left+'px';b.style.top=top+'px';
+  $('tourNext').textContent=tourStep===TOUR_STEPS.length-1?'Finish &#10003;':'Next &#8594;';
+}
+function endTour(){$('tourOverlay').style.display='none';document.querySelectorAll('.spotlight').forEach(el=>el.classList.remove('spotlight'));narrate('Tour complete! Try sending a message then enabling Group 2.','Try: Send a message')}
+$('tourBtn').addEventListener('click',()=>{tourStep=0;showTourStep()});
+$('tourNext').addEventListener('click',()=>{const t=TOUR_STEPS[tourStep],el=$(t.selector.replace('#',''));if(el)el.classList.remove('spotlight');tourStep++;if(tourStep<TOUR_STEPS.length)showTourStep();else endTour()});
+$('tourSkip').addEventListener('click',()=>{document.querySelectorAll('.spotlight').forEach(el=>el.classList.remove('spotlight'));$('tourOverlay').style.display='none';tourStep=0});
+
+/* ============================================================
+   EVENT HANDLERS
+   ============================================================ */
+$('sendBtn').addEventListener('click',()=>produceMessage($('partKey').value,$('msgContent').value));
+$('stepBtn').addEventListener('click',()=>{produceMessage($('partKey').value,$('msgContent').value,true);setTimeout(()=>{for(let p=0;p<3;p++){consumeNext(p,'g1',true);if(state.g2Enabled)consumeNext(p,'g2',true)}simTick()},400)});
+$('autoSend').addEventListener('change',()=>toggleAutoSend($('autoSend').checked));
+$('sendInterval').addEventListener('input',()=>{state.autoInterval=parseInt($('sendInterval').value);$('intervalVal').textContent=state.autoInterval+'ms';if(state.autoSend){toggleAutoSend(false);toggleAutoSend(true)}});
+$('consumerCount').addEventListener('input',()=>{state.g1Count=parseInt($('consumerCount').value);$('consumerCountVal').textContent=state.g1Count;updateAssignments1()});
+$('consumerSpeed').addEventListener('input',()=>{const v=parseInt($('consumerSpeed').value);state.g1Speed=v;$('consumerSpeedVal').textContent=['Slow','Normal','Fast'][v-1]});
+$('g2Count').addEventListener('input',()=>{state.g2Count=parseInt($('g2Count').value);$('g2CountVal').textContent=state.g2Count;updateAssignments2()});
+$('groupId').addEventListener('input',()=>$('groupIdLabel').textContent=$('groupId').value||'learning-group');
+$('autoCommit').addEventListener('change',()=>{state.autoCommit=$('autoCommit').checked;$('autoCommitLabel').textContent=$('autoCommit').checked?'On':'Off'});
+$('g2AutoCommit').addEventListener('change',()=>{state.g2AutoCommit=$('g2AutoCommit').checked;$('g2AutoCommitLabel').textContent=state.g2AutoCommit?'On':'Off'});
+$('simSpeed').addEventListener('input',()=>{state.simSpeed=parseFloat($('simSpeed').value);$('simSpeedVal').textContent=state.simSpeed.toFixed(1)+'x';if($('slowMo').checked){$('slowMo').checked=false;state.slowMo=false;$('slowMoLabel').textContent='Off'}if(state.autoSend){toggleAutoSend(false);toggleAutoSend(true)}});
+$('slowMo').addEventListener('change',()=>{state.slowMo=$('slowMo').checked;$('slowMoLabel').textContent=$('slowMo').checked?'On':'Off';if($('slowMo').checked){$('simSpeed').value=0.5;state.simSpeed=0.5;$('simSpeedVal').textContent='0.5x'}});
+$('pauseBtn').addEventListener('click',()=>{state.paused=!state.paused;$('pauseBtn').textContent=state.paused?'Resume':'Pause';$('pauseBtn').className=state.paused?'btn btn-success btn-sm':'btn btn-warning btn-sm'});
+$('resetBtn').addEventListener('click',resetSim);
+$('demoBtn').addEventListener('click',runDemo);
+$('exportBtn').addEventListener('click',exportState);
+
+PRODUCER_NODE.addEventListener('mouseenter',e=>showTooltip(e,'PRODUCER\nSends messages to the topic\nBoth groups will receive all messages'));
+PRODUCER_NODE.addEventListener('mouseleave',hideTooltip);
+document.querySelectorAll('.partition').forEach(p=>{
+  p.addEventListener('mouseenter',e=>{
+    const idx=p.dataset.partition,c1=getConsumerForPartition(parseInt(idx),state.g1Assign),c2=state.g2Enabled?getConsumerForPartition(parseInt(idx),state.g2Assign):-1;
+    let t=`Partition P-${idx}\nG1 offset: ${state.g1Offsets[idx]}\nG1 consumer: C-${c1}`;
+    if(state.g2Enabled)t+=`\nG2 offset: ${state.g2Offsets[idx]}\nG2 consumer: C-${c2}`;
+    t+=`\nMessages: ${state.queues[idx].length}`;
+    showTooltip(e,t);
+  });
+  p.addEventListener('mouseleave',hideTooltip);
+});
+
+document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;switch(e.key){case ' ':e.preventDefault();$('pauseBtn').click();break;case 'r':case 'R':resetSim();break;case 's':case 'S':$('stepBtn').click();break;case 'd':case 'D':if(!state.demoRunning)runDemo();break}});
+
+/* Tab switching */
+document.querySelectorAll('.tab').forEach(t=>{
+  t.addEventListener('click',function(){
+    document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));this.classList.add('active');
+    const panel=this.dataset.panel,ap=$('analogiesPage');
+    if(panel==='sim'){canvasArea.style.display='flex';sidebarArea.style.display='';sidebarArea.style.width='';sidebarArea.style.borderLeft='';footerArea.style.display='';$('narrationBar').style.display='';if(ap)ap.classList.remove('active')}
+    else if(panel==='guide'){canvasArea.style.display='none';sidebarArea.style.display='';sidebarArea.style.width='100%';sidebarArea.style.borderLeft='none';footerArea.style.display='none';$('narrationBar').style.display='none';document.querySelectorAll('.sidebar-tab').forEach(x=>x.classList.remove('active'));document.querySelectorAll('.sidebar-content').forEach(x=>x.classList.remove('active'));const sg=$('stab-guide');if(sg)sg.classList.add('active');if(typeof gt!=='undefined')gt.classList.add('active');if(ap)ap.classList.remove('active')}
+    else if(panel==='analogies'){canvasArea.style.display='none';sidebarArea.style.display='none';footerArea.style.display='none';$('narrationBar').style.display='none';if(ap)ap.classList.add('active')}
+    else{canvasArea.style.display='none';sidebarArea.style.display='none';footerArea.style.display='';footerArea.style.height='auto';footerArea.style.minHeight='200px';$('narrationBar').style.display='none';renderQuests();if(ap)ap.classList.remove('active')}
+  });
+});
+document.querySelectorAll('.sidebar-tab').forEach(t=>{
+  t.addEventListener('click',function(){
+    document.querySelectorAll('.sidebar-tab').forEach(x=>x.classList.remove('active'));this.classList.add('active');
+    document.querySelectorAll('.sidebar-content').forEach(x=>x.classList.remove('active'));
+    const el=$('stab-'+this.dataset.stab);if(el)el.classList.add('active');
+  });
+});
+
+renderIntro();
+renderConsumers();
+renderQueues();
+updateScenario();
+setInterval(simTick,500);
+
+/* ============================================================
+   SETUP GUIDE (injected)
+   ============================================================ */
+const gt=document.createElement('button');gt.className='sidebar-tab';gt.dataset.stab='guide';gt.textContent='Setup Guide';
+$('sidebarTabs').appendChild(gt);
+const gd=document.createElement('div');gd.id='stab-guide';gd.className='sidebar-content';
+gd.innerHTML=`<div style="padding:16px"><div class="help-text">Now that you understand concepts, here\u0027s how to run REAL Kafka.</div>
+<div class="setup-section"><h3>&#9881; Installation</h3><h4>Docker (easiest)</h4><pre><code>docker-compose up -d</code></pre><p>Docker compose file with Zookeeper + Kafka at <a href="https://kafka.apache.org/downloads" target="_blank">kafka.apache.org</a></p>
+<h4>Manual</h4><pre><code>$ bin/zookeeper-server-start.sh config/zookeeper.properties\n$ bin/kafka-server-start.sh config/server.properties\n$ bin/kafka-topics.sh --create --topic learning-topic --bootstrap-server localhost:9092 --partitions 3</code></pre></div>
+<div class="setup-section"><h3>&#128187; Python</h3><pre><code>pip install kafka-python\n\nfrom kafka import KafkaProducer, KafkaConsumer\nproducer = KafkaProducer(bootstrap_servers='localhost:9092')\nproducer.send('learning-topic', b'Hello!')\nproducer.flush()\n\nconsumer = KafkaConsumer('learning-topic', bootstrap_servers='localhost:9092', group_id='my-group')\nfor msg in consumer:\n    print(msg.value)</code></pre></div>
+<div class="setup-section"><h3>&#128293; Spring Boot</h3><pre><code>@Service\npublic class KafkaProducerService {\n    @Autowired KafkaTemplate&lt;String,String&gt; kt;\n    public void send(String m) { kt.send("learning-topic", m); }\n}\n@Component\npublic class Consumer {\n    @KafkaListener(topics="learning-topic", groupId="my-group")\n    public void listen(String m) { System.out.println(m); }\n}</code></pre></div>
+<div class="setup-section"><h3>&#9888; Common Issues</h3><ul><li><strong>Connection refused</strong> &rarr; Kafka not running on :9092</li><li><strong>Topic not found</strong> &rarr; Create topic first</li><li><strong>Rebalancing</strong> &rarr; Normal when consumers join/leave</li></ul></div></div>`;
+$('sidebarArea').appendChild(gd);
+gt.addEventListener('click',function(){document.querySelectorAll('.sidebar-tab').forEach(x=>x.classList.remove('active'));this.classList.add('active');document.querySelectorAll('.sidebar-content').forEach(x=>x.classList.remove('active'));gd.classList.add('active')});
+
+console.log('Kafka Simulator loaded. Try enabling a second consumer group!');
+</script>
+</body>
+</html>
